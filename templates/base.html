@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}{% endblock %}</title>
+    <link href="{{ url_for('static', filename='css/bootstrap.min.css') }}" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/styles.css') }}" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/font-awesome.min.css') }}" rel="stylesheet">
+</head>
+<body class="light-theme">
+    <div class="header">
+        <img id="logo" src="{{ url_for('static', filename='img/RGB_RT_logo-horizontal_main_ru.png') }}" alt="Логотип" class="logo">
+        <h1 class="mb-0 header-title">{% block header %}{% endblock %}</h1>
+        <div class="header-buttons">
+            <a href="/" class="btn btn-primary">Текущие аварии</a>
+            <a href="/closed" class="btn btn-success">Закрытые аварии</a>
+        </div>
+        <div id="clock" class="clock"></div>
+        <div class="theme-switcher" onclick="toggleTheme()">
+            <img id="theme-icon" src="{{ url_for('static', filename='img/moon.png') }}" alt="Переключить тему" style="width: 24px;">
+        </div>
+    </div>
+    <div class="container mt-5">
+        {% block content %}{% endblock %}
+    </div>
+    <script>
+        // Применение сохраненной темы до отображения страницы
+        (function() {
+            const savedTheme = localStorage.getItem('theme') || 'light';
+            document.body.classList.toggle('dark-theme', savedTheme === 'dark');
+            const themeIcon = document.getElementById('theme-icon');
+            const logo = document.getElementById('logo');
+            if (savedTheme === 'dark') {
+                themeIcon.src = "{{ url_for('static', filename='img/sun.png') }}";
+                logo.src = "{{ url_for('static', filename='img/RGB_RT_logo-horizontal_main_ru_n.png') }}";
+            } else {
+                themeIcon.src = "{{ url_for('static', filename='img/moon.png') }}";
+                logo.src = "{{ url_for('static', filename='img/RGB_RT_logo-horizontal_main_ru.png') }}";
+            }
+        })();
+
+        // Переключение темы
+        function toggleTheme() {
+            const body = document.body;
+            const themeIcon = document.getElementById('theme-icon');
+            const logo = document.getElementById('logo');
+            if (body.classList.contains('dark-theme')) {
+                body.classList.remove('dark-theme');
+                localStorage.setItem('theme', 'light');
+                themeIcon.src = "{{ url_for('static', filename='img/moon.png') }}";
+                logo.src = "{{ url_for('static', filename='img/RGB_RT_logo-horizontal_main_ru.png') }}";
+            } else {
+                body.classList.add('dark-theme');
+                localStorage.setItem('theme', 'dark');
+                themeIcon.src = "{{ url_for('static', filename='img/sun.png') }}";
+                logo.src = "{{ url_for('static', filename='img/RGB_RT_logo-horizontal_main_ru_n.png') }}";
+            }
+        }
+
+        // Автоматическое обновление каждые 10 секунд
+        setInterval(() => {
+            location.reload();
+        }, 10000);
+
+        // Часы и дата
+        function updateClock() {
+            const now = new Date();
+            const clock = document.getElementById('clock');
+            clock.textContent = now.toLocaleString('ru-RU', {
+                year: 'numeric', month: '2-digit', day: '2-digit',
+                hour: '2-digit', minute: '2-digit', second: '2-digit'
+            });
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+    </script>
+</body>
+</html>

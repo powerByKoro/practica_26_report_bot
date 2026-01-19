@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+
+{% block title %}Закрытые аварии{% endblock %}
+
+{% block header %}{{ header_text }}{% endblock %}
+
+{% block content %}
+<div class="container mt-5">
+    <div class="mb-4">
+        <form method="get" action="/closed" class="d-flex gap-2 justify-content-center">
+            <button type="submit" name="filter" value="today" class="btn btn-primary">Сегодня</button>
+            <button type="submit" name="filter" value="yesterday" class="btn btn-secondary">Вчера</button>
+            <button type="submit" name="filter" value="week" class="btn btn-info">Неделя</button>
+            <button type="submit" name="filter" value="month" class="btn btn-warning">Месяц</button>
+            <button type="submit" name="filter" value="year" class="btn btn-danger">Год</button>
+        </form>
+    </div>
+    <div class="row">
+        {% for failure in closed_failures %}
+        <div class="col-md-6 mb-4">
+            <div class="card">
+                <div class="card-header bg-success text-white">
+                    <h5>✅ {{ failure.service_name }}</h5>
+                </div>
+                <div class="card-body">
+					{% set start_time = extract_datetime(failure.fail_message_text, "Начало:") %}
+					{% set restored_time = extract_datetime(failure.done_message_text, "Восстановлено:") %}
+					{% if start_time and restored_time %}
+						<p class="card-text"><strong>Длительность:</strong> {{ calculate_duration(start_time, restored_time) }}</p>
+					{% endif %}
+					<p class="card-text"><strong>Время регистрации:</strong> {{ failure.fail_message_date }}</p>
+					{% if failure.done_message_date %}
+						<p class="card-text"><strong>Время закрытия:</strong> {{ failure.done_message_date }}</p>
+					{% endif %}
+					{% if failure.done_message_text %}
+						<p class="card-text"><strong>Сообщение:</strong></p>
+						<div class="message">
+							{% for line in failure.done_message_text.split('\n') %}
+							<p>
+								{% if line == '**Закрыто вручную**' %}
+								<strong style="color: #28a745;">{{ line }}</strong>
+								{% elif line.startswith('FAIL:') %}
+								<strong style="color: #dc3545;">{{ line }}</strong>
+								{% elif line.startswith('DONE:') %}
+								<strong style="color: #28a745;">{{ line }}</strong>
+								{% else %}
+								{% for part in line.split(':', 1) %}
+								{% if loop.first %}
+								<strong>{{ part }}:</strong>
+								{% else %}
+								{{ part }}
+								{% endif %}
+								{% endfor %}
+								{% endif %}
+							</p>
+							{% endfor %}
+						</div>
+					{% endif %}
+				</div>
+            </div>
+        </div>
+        {% else %}
+        <div class="col-12">
+            <div class="alert alert-info">Закрытых аварий не найдено.</div>
+        </div>
+        {% endfor %}
+    </div>
+    <!-- Пагинация -->
+    {% if pagination %}
+    <nav aria-label="Page navigation">
+        <ul class="pagination justify-content-center">
+            {% if pagination.has_prev %}
+            <li class="page-item">
+                <a class="page-link" href="{{ url_for('closed', page=pagination.prev_num, filter=filter_param) }}" aria-label="Previous">
+                    <span aria-hidden="true">&laquo;</span>
+                </a>
+            </li>
+            {% endif %}
+            {% set total_pages = (pagination.total // pagination.per_page) + (1 if pagination.total % pagination.per_page else 0) %}
+            {% for num in range(1, total_pages + 1) %}
+            <li class="page-item {% if num == pagination.page %}active{% endif %}">
+                <a class="page-link" href="{{ url_for('closed', page=num, filter=filter_param) }}">{{ num }}</a>
+            </li>
+            {% endfor %}
+            {% if pagination.has_next %}
+            <li class="page-item">
+                <a class="page-link" href="{{ url_for('closed', page=pagination.next_num, filter=filter_param) }}" aria-label="Next">
+                    <span aria-hidden="true">&raquo;</span>
+                </a>
+            </li>
+            {% endif %}
+        </ul>
+    </nav>
+    {% endif %}
+</div>
+{% endblock %}

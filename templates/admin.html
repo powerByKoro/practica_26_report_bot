@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+
+{% block title %}Админка{% endblock %}
+
+{% block header %}Админка{% endblock %}
+
+{% block content %}
+<div class="container mt-5">
+    <!-- Кнопки управления БД -->
+    <div class="db-management-buttons">
+        <button id="resetAllBtn" class="btn btn-danger">Сбросить все аварии</button>
+        <form method="post" action="/admin/backup">
+            <button type="submit" class="btn btn-primary">Сохранить БД</button>
+        </form>
+        <form method="post" action="/admin/restore" enctype="multipart/form-data">
+            <div class="input-group">
+                <input type="file" name="backup_file" class="form-control" required>
+                <button type="submit" class="btn btn-warning">Восстановить БД</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Поиск -->
+    <div class="mb-4">
+        <form method="get" action="/admin" class="d-flex gap-2">
+            <input type="text" name="search" class="form-control" placeholder="Поиск по ID или тексту" value="{{ request.args.get('search', '') }}">
+            <button type="submit" class="btn btn-primary">Найти</button>
+            <a href="/admin" class="btn btn-secondary">Сбросить поиск</a>
+        </form>
+    </div>
+
+    <!-- Список аварий -->
+    <div class="row">
+        {% for failure in failures %}
+        <div class="col-md-6 mb-4">
+            <div class="card">
+                <div class="card-header {% if failure.status == 'open' %}bg-danger{% else %}bg-success{% endif %} text-white">
+                    <h5>{% if failure.status == 'open' %}‼️{% else %}✅{% endif %} {{ failure.service_name }}</h5>
+                </div>
+                <div class="card-body">
+                    <p class="card-text"><strong>Дата регистрации:</strong> {{ failure.fail_message_date }}</p>
+                    {% if failure.status == 'closed' %}
+                        <p class="card-text"><strong>Дата закрытия:</strong> {{ failure.done_message_date }}</p>
+                    {% endif %}
+                    <p class="card-text"><strong>Сообщение:</strong></p>
+                    <div class="message">
+                        {% if failure.status == 'closed' %}
+                            {% set message_text = failure.done_message_text %}
+                        {% else %}
+                            {% set message_text = failure.fail_message_text %}
+                        {% endif %}
+                        {% for line in message_text.split('\n') %}
+                        <p>
+                            {% if line.startswith('FAIL:') %}
+                            <strong style="color: #dc3545;">{{ line }}</strong>
+                            {% elif line.startswith('DONE:') %}
+                            <strong style="color: #28a745;">{{ line }}</strong>
+                            {% else %}
+                            {% for part in line.split(':', 1) %}
+                            {% if loop.first %}
+                            <strong>{{ part }}:</strong>
+                            {% else %}
+                            {{ part }}
+                            {% endif %}
+                            {% endfor %}
+                            {% endif %}
+                        </p>
+                        {% endfor %}
+                    </div>
+                    <div class="failure-actions">
+                        <button class="btn btn-danger deleteFailureBtn" data-failure-id="{{ failure.failure_id }}">Удалить</button>
+                        <button class="btn btn-warning toggleStatusBtn" data-failure-id="{{ failure.failure_id }}" data-status="{{ failure.status }}">
+                            {% if failure.status == 'open' %}Закрыть{% else %}Открыть{% endif %}
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% else %}
+        <div class="col-12">
+            <div class="alert alert-info">Аварий не найдено.</div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <!-- Пагинация -->
+    {% if pagination %}
+    <nav aria-label="Page navigation">
+        <ul class="pagination justify-content-center">
+            {% if pagination.has_prev %}
+            <li class="page-item">
+                <a class="page-link" href="{{ url_for('admin', page=pagination.prev_num) }}" aria-label="Previous">
+                    <span aria-hidden="true">&laquo;</span>
+                </a>
+            </li>
+            {% endif %}
+            {% set total_pages = (pagination.total // pagination.per_page) + (1 if pagination.total % pagination.per_page else 0) %}
+            {% for num in range(1, total_pages + 1) %}
+            <li class="page-item {% if num == pagination.page %}active{% endif %}">
+                <a class="page-link" href="{{ url_for('admin', page=num) }}">{{ num }}</a>
+            </li>
+            {% endfor %}
+            {% if pagination.has_next %}
+            <li class="page-item">
+                <a class="page-link" href="{{ url_for('admin', page=pagination.next_num) }}" aria-label="Next">
+                    <span aria-hidden="true">&raquo;</span>
+                </a>
+            </li>
+            {% endif %}
+        </ul>
+    </nav>
+    {% endif %}
+</div>
+
+<script>
+    // Подтверждение сброса всех аварий
+    document.getElementById('resetAllBtn').addEventListener('click', function() {
+        if (confirm('Вы уверены, что хотите сбросить все аварии? Это действие нельзя отменить!')) {
+            fetch('/admin', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                },
+                body: 'reset_all=true',
+            }).then(() => {
+                alert('Все аварии успешно сброшены.');
+                location.reload();
+            });
+        }
+    });
+
+    // Подтверждение удаления аварии
+    document.querySelectorAll('.deleteFailureBtn').forEach(button => {
+        button.addEventListener('click', function() {
+            const failureId = this.getAttribute('data-failure-id');
+            if (confirm(`Вы уверены, что хотите удалить аварию №${failureId}? Это действие нельзя отменить!`)) {
+                fetch('/admin', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded',
+                    },
+                    body: `delete_failure=true&failure_id=${failureId}`,
+                }).then(() => {
+                    alert(`Авария №${failureId}, ({failure.service_name}) успешно удалена.`);
+                    location.reload();
+                });
+            }
+        });
+    });
+
+    // Подтверждение изменения статуса аварии
+    document.querySelectorAll('.toggleStatusBtn').forEach(button => {
+        button.addEventListener('click', function() {
+            const failureId = this.getAttribute('data-failure-id');
+            const status = this.getAttribute('data-status');
+            const action = status === 'open' ? 'закрыть' : 'открыть';
+            if (confirm(`Вы уверены, что хотите ${action} аварию №${failureId}?`)) {
+                fetch('/admin', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded',
+                    },
+                    body: `toggle_status=true&failure_id=${failureId}`,
+                }).then(() => {
+                    alert(`Авария №${failureId} успешно ${action}та.`);
+                    location.reload();
+                });
+            }
+        });
+    });
+</script>
+
+{% endblock %}

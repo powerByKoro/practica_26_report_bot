@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+
+{% block title %}Текущие аварии{% endblock %}
+
+{% block header %}Текущие аварии - {{ count }}{% endblock %}
+
+{% block content %}
+<div class="row">
+    {% for failure in open_failures %}
+	<div class="col-md-6 mb-4">
+		<div class="card">
+			<div class="card-header bg-danger text-white">
+				<h5>‼️ {{ failure.service_name }}</h5>
+			</div>
+			<div class="card-body">
+				{% set start_time = extract_datetime(failure.fail_message_text, "Начало:") %}
+				{% if start_time %}
+					<p class="card-text"><strong>Длительность:</strong> {{ calculate_duration(start_time, datetime.now()) }}</p>
+				{% endif %}
+				<p class="card-text"><strong>Дата размещения:</strong> {{ failure.fail_message_date }}</p>
+				<p class="card-text"><strong>Сообщение:</strong></p>
+				<div class="message">
+					{% for line in failure.fail_message_text.split('\n') %}
+					<p>
+						{% if line.startswith('UPDATE:') %}
+						<strong style="color: #ff8c00;">{{ line }}</strong>
+						{% elif line.startswith('FAIL:') %}
+						<strong style="color: #dc3545;">{{ line }}</strong>
+						{% else %}
+						{% for part in line.split(':', 1) %}
+						{% if loop.first %}
+						<strong>{{ part }}:</strong>
+						{% else %}
+						{{ part }}
+						{% endif %}
+						{% endfor %}
+						{% endif %}
+					</p>
+					{% endfor %}
+				</div>
+			</div>
+		</div>
+	</div>
+	{% else %}
+	<div class="col-12">
+		<div class="alert alert-info">Нет текущих аварий.</div>
+	</div>
+	{% endfor %}
+</div>
+{% endblock %}
